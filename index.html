@@ -1,31 +1,130 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Al-Taraki Application</title>
+    <title>تطبيق الطارقي - لوحة تحكم المدير</title>
     <link rel="stylesheet" href="styles.css">
+    <!-- jsPDF for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- SheetJS for XLSX export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
     <header>
-        <h1>Welcome to Al-Taraki Application</h1>
+        <h1>تطبيق الطارقي - لوحة تحكم المدير</h1>
+        <p class="header-subtitle">إدارة السجلات المركبة</p>
     </header>
+
     <main>
-        <section>
-            <h2>About</h2>
-            <p>This application helps you manage your tasks efficiently.</p>
+        <!-- Action Bar -->
+        <section class="action-bar">
+            <button id="addRecordBtn" class="btn btn-primary" onclick="openAddModal()">+ إضافة سجل جديد</button>
+            <div class="export-buttons">
+                <button class="btn btn-export-pdf" onclick="exportToPDF()">تصدير PDF</button>
+                <button class="btn btn-export-xlsx" onclick="exportToXLSX()">تصدير XLSX</button>
+            </div>
         </section>
-        <section>
-            <h2>Features</h2>
-            <ul>
-                <li>Task Tracking</li>
-                <li>Progress Monitoring</li>
-                <li>Reminders</li>
-            </ul>
+
+        <!-- Search and Filter -->
+        <section class="search-bar">
+            <input type="text" id="searchInput" placeholder="بحث في السجلات..." oninput="filterRecords()">
+        </section>
+
+        <!-- Records Table -->
+        <section class="table-container">
+            <table id="recordsTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>الاسم</th>
+                        <th>الوصف</th>
+                        <th>الفئة</th>
+                        <th>التاريخ</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="recordsBody">
+                    <!-- Records will be inserted here dynamically -->
+                </tbody>
+            </table>
+            <p id="noRecords" class="no-records" style="display:none;">لا توجد سجلات للعرض</p>
         </section>
     </main>
+
+    <!-- Add/Edit Modal -->
+    <div id="recordModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">إضافة سجل جديد</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="recordForm" onsubmit="saveRecord(event)">
+                <input type="hidden" id="recordId">
+                <div class="form-group">
+                    <label for="recordName">الاسم</label>
+                    <input type="text" id="recordName" required placeholder="أدخل اسم السجل">
+                </div>
+                <div class="form-group">
+                    <label for="recordDescription">الوصف</label>
+                    <textarea id="recordDescription" rows="3" required placeholder="أدخل وصف السجل"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="recordCategory">الفئة</label>
+                    <select id="recordCategory" required>
+                        <option value="">اختر الفئة</option>
+                        <option value="تتبع المهام">تتبع المهام</option>
+                        <option value="مراقبة التقدم">مراقبة التقدم</option>
+                        <option value="التذكيرات">التذكيرات</option>
+                        <option value="أخرى">أخرى</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="recordDate">التاريخ</label>
+                    <input type="date" id="recordDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="recordStatus">الحالة</label>
+                    <select id="recordStatus" required>
+                        <option value="">اختر الحالة</option>
+                        <option value="نشط">نشط</option>
+                        <option value="معلق">معلق</option>
+                        <option value="مكتمل">مكتمل</option>
+                        <option value="ملغى">ملغى</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">حفظ</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="modal" style="display:none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>تأكيد الحذف</h2>
+                <button class="modal-close" onclick="closeDeleteModal()">&times;</button>
+            </div>
+            <p class="delete-message">هل أنت متأكد من حذف هذا السجل؟ لا يمكن التراجع عن هذا الإجراء.</p>
+            <div class="form-actions">
+                <button class="btn btn-danger" onclick="confirmDelete()">حذف</button>
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" style="display:none;"></div>
+
     <footer>
-        <p>&copy; 2026 Al-Taraki Application</p>
+        <p>&copy; 2026 تطبيق الطارقي - جميع الحقوق محفوظة</p>
     </footer>
+
+    <script src="app.js"></script>
 </body>
 </html>
